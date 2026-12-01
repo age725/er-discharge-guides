@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>急診出院衛教重點</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-container">
+    <header class="header">
+      <div class="header-title-wrap">
+        <h1>急診出院衛教重點</h1>
+        <p class="header-subtitle">點擊卡片展開居家照護與立即返診警訊</p>
+        <div class="print-only-meta" id="printMeta"></div>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="print-all-btn" id="printAllBtn" aria-label="列印目前顯示的衛教單">
+          <span>🖨️</span>
+          <span>列印</span>
+        </button>
+        <button type="button" class="theme-toggle" id="themeToggle" aria-label="切換護眼夜間模式">
+          <span id="themeIcon">🌙</span>
+          <span id="themeLabel">夜間護眼</span>
+        </button>
+      </div>
+    </header>
+
+    <details class="custom-order-details">
+      <summary class="custom-order-summary">
+        <span>📝 填寫本次出院醫囑／院所電話（列印用，選填）</span>
+        <span>▾</span>
+      </summary>
+      <div class="custom-order-grid">
+        <div class="custom-field">
+          <label for="hospitalInfoInput">院所名稱／急診諮詢電話（自動記憶於本機）</label>
+          <input type="text" id="hospitalInfoInput" placeholder="例：OO醫院急診室 (02) XXXX-XXXX" />
+        </div>
+        <div class="custom-field">
+          <label for="followUpNoteInput">本次個別醫囑／回診日期／禁忌提醒（未填則列印手寫欄）</label>
+          <input type="text" id="followUpNoteInput" placeholder="例：11/28 回外科門診拆線；有心衰竭請維持限水" />
+        </div>
+      </div>
+    </details>
+
+    <div class="print-only-custom" id="printCustomBox"></div>
+
+    <div class="controls-sticky">
+      <div class="search-box">
+        <span class="search-icon" aria-hidden="true">🔍</span>
+        <input
+          type="search"
+          id="searchInput"
+          class="search-input"
+          placeholder="搜尋診斷、症狀或關鍵字（如：發燒、縫合、結石）"
+          autocomplete="off"
+        />
+        <button type="button" id="clearSearch" class="clear-btn" aria-label="清除搜尋">✕</button>
+      </div>
+
+      <div class="filter-row" id="filterRow" role="tablist" aria-label="分類篩選">
+        <!-- 分類按鈕由 JS 自動依資料產生 -->
+      </div>
+    </div>
+
+    <div class="meta-bar">
+      <span id="countText">載入中...</span>
+      <button type="button" id="expandAllBtn" class="expand-all-btn">全部展開</button>
+    </div>
+
+    <main id="cardList" class="card-list" aria-live="polite"></main>
+
+    <footer class="footer-note">
+      <strong>醫療提醒：</strong>本頁面整理常見急診出院一般性衛教原則，實際用藥劑量、禁食或活動限制與回診時間，請以<strong>急診醫師開立之醫囑與藥袋說明</strong>為準。若出現意識改變、呼吸困難、劇烈胸痛或大量出血等危急狀況，請立即撥打 <strong>119</strong> 或返回急診就醫。
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,738 @@
+/* =========================================================
+   護眼配色規範（低眩光暖調醫療風）
+   ========================================================= */
+:root {
+  --bg-page: #F7F6F2;         /* 溫潤米白：降低螢幕眩光 */
+  --bg-card: #FDFCF9;         /* 柔白卡片 */
+  --bg-subtle: #F0EFE9;       /* 次要區塊／搜尋框底色 */
+  --border-soft: #E5E2D9;     /* 柔和暖灰邊框 */
+
+  --text-primary: #2B303A;    /* 深炭灰：取代純黑，久看較不疲勞 */
+  --text-secondary: #5E6573;  /* 靜謐灰：副標題與標籤 */
+  --text-muted: #7C828D;
+
+  --accent: #2A7B76;          /* 沉穩醫療青綠 */
+  --accent-soft: #E8F3F2;     /* 淡青綠底 */
+  --accent-border: #B9DCD9;
+
+  --warn-text: #8A6116;       /* 暖琥珀：一般提醒 */
+  --warn-bg: #FEF8E8;
+  --warn-border: #F2DFB3;
+
+  --danger-text: #9B2C2C;     /* 柔和警示紅：立即返診警訊 */
+  --danger-bg: #FDF2F2;
+  --danger-border: #F3C6C6;
+
+  --shadow-card: 0 2px 8px rgba(43, 48, 58, 0.04);
+  --radius-lg: 14px;
+  --radius-md: 10px;
+  --radius-pill: 999px;
+}
+
+/* 夜間低光護眼模式（適合熄燈後臥室閱讀） */
+[data-theme="dark"] {
+  --bg-page: #181B20;
+  --bg-card: #21252C;
+  --bg-subtle: #2A2F38;
+  --border-soft: #343A45;
+
+  --text-primary: #E4E6EB;
+  --text-secondary: #A6ADBB;
+  --text-muted: #848B98;
+
+  --accent: #58B4AE;
+  --accent-soft: rgba(88, 180, 174, 0.14);
+  --accent-border: rgba(88, 180, 174, 0.35);
+
+  --warn-text: #E5B965;
+  --warn-bg: rgba(229, 185, 101, 0.12);
+  --warn-border: rgba(229, 185, 101, 0.3);
+
+  --danger-text: #F29B9B;
+  --danger-bg: rgba(242, 155, 155, 0.12);
+  --danger-border: rgba(242, 155, 155, 0.32);
+
+  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC",
+    "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  line-height: 1.65;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.app-container {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 16px 14px 48px;
+}
+
+/* 頁首 */
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.header-title-wrap h1 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--text-primary);
+}
+
+.header-subtitle {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.theme-toggle,
+.print-all-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 12px;
+  min-height: 40px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-soft);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.print-all-btn {
+  color: var(--accent);
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+.theme-toggle:active,
+.print-all-btn:active {
+  transform: scale(0.97);
+}
+
+/* 搜尋與篩選列（黏性置頂方便單手操作） */
+.controls-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--bg-page);
+  padding: 6px 0 10px;
+  margin-bottom: 6px;
+}
+
+.search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.search-icon {
+  position: absolute;
+  left: 14px;
+  color: var(--text-muted);
+  pointer-events: none;
+  font-size: 1rem;
+}
+
+.search-input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 40px 10px 40px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-soft);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 1rem;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.search-input::placeholder {
+  color: var(--text-muted);
+}
+
+.search-input:focus {
+  border-color: var(--accent);
+}
+
+.clear-btn {
+  position: absolute;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 1rem;
+  cursor: pointer;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.clear-btn.visible {
+  display: inline-flex;
+}
+
+/* 分類膠囊 */
+.filter-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+
+.filter-row::-webkit-scrollbar {
+  display: none;
+}
+
+.filter-chip {
+  flex-shrink: 0;
+  padding: 7px 14px;
+  min-height: 36px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-soft);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.filter-chip.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+/* 工具列：筆數與全部展開/收合 */
+.meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 6px 2px 10px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.expand-all-btn {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+
+/* 卡片列表 */
+.card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.guide-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  transition: border-color 0.15s ease;
+}
+
+.guide-card.is-open {
+  border-color: var(--accent-border);
+}
+
+.card-trigger {
+  width: 100%;
+  min-height: 62px;
+  padding: 14px 16px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.card-trigger-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.card-emoji {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+}
+
+.card-titles {
+  min-width: 0;
+}
+
+.card-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.35;
+}
+
+.card-meta {
+  margin-top: 3px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.cat-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.chevron {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  color: var(--text-muted);
+  transition: transform 0.22s ease;
+}
+
+.guide-card.is-open .chevron {
+  transform: rotate(180deg);
+  color: var(--accent);
+}
+
+/* 展開內容區 */
+.card-panel {
+  display: none;
+  padding: 0 16px 18px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.guide-card.is-open .card-panel {
+  display: block;
+  animation: fadeSlide 0.18s ease-out;
+}
+
+@keyframes fadeSlide {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.section-block {
+  margin-top: 14px;
+}
+
+.section-heading {
+  margin: 0 0 8px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+}
+
+.care-list {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--text-primary);
+}
+
+.care-list li {
+  margin-bottom: 6px;
+}
+
+.care-list li:last-child {
+  margin-bottom: 0;
+}
+
+/* 一般提醒盒 */
+.info-box {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--warn-text);
+  font-size: 0.94rem;
+}
+
+.info-box-title {
+  font-weight: 700;
+  margin-bottom: 4px;
+  display: block;
+}
+
+/* 返診警訊盒 */
+.redflag-box {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-text);
+}
+
+.redflag-title {
+  margin: 0 0 6px;
+  font-size: 0.94rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.redflag-list {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 0.95rem;
+}
+
+.redflag-list li {
+  margin-bottom: 5px;
+}
+
+.redflag-list li:last-child {
+  margin-bottom: 0;
+}
+
+.followup-row {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--text-primary);
+  font-size: 0.92rem;
+}
+
+.followup-row strong {
+  color: var(--accent);
+}
+
+.card-print-row {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.card-print-btn,
+.card-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  min-height: 40px;
+  border-radius: var(--radius-md);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.card-print-btn {
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.card-copy-btn {
+  border: 1px solid var(--border-soft);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.card-print-btn:active,
+.card-copy-btn:active {
+  transform: scale(0.98);
+}
+
+/* 醫院／本次醫囑客製化折疊列 */
+.custom-order-details {
+  margin-bottom: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  padding: 8px 12px;
+}
+
+.custom-order-summary {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.custom-order-summary::-webkit-details-marker {
+  display: none;
+}
+
+.custom-order-grid {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.custom-field label {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin-bottom: 3px;
+}
+
+.custom-field input {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-soft);
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font-size: 0.9rem;
+}
+
+/* 列印專用區塊（平時隱藏） */
+.print-only-meta,
+.print-only-custom {
+  display: none;
+}
+
+/* 複製提示 Toast */
+.toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(16px);
+  background: #2B303A;
+  color: #FFFFFF;
+  padding: 10px 18px;
+  border-radius: var(--radius-pill);
+  font-size: 0.88rem;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 100;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* 無搜尋結果 */
+.empty-state {
+  text-align: center;
+  padding: 40px 16px;
+  background: var(--bg-card);
+  border: 1px dashed var(--border-soft);
+  border-radius: var(--radius-lg);
+  color: var(--text-secondary);
+}
+
+/* 頁尾聲明 */
+.footer-note {
+  margin-top: 28px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  line-height: 1.6;
+}
+
+/* =========================================================
+   醫院列印專用樣式（黑白／彩色印表機皆清晰省墨，單張濃縮於 1 頁 A4）
+   ========================================================= */
+@page {
+  size: A4;
+  margin: 11mm 13mm;
+}
+
+@media print {
+  :root,
+  [data-theme="dark"] {
+    --bg-page: #FFFFFF;
+    --bg-card: #FFFFFF;
+    --bg-subtle: #F5F5F5;
+    --border-soft: #BBBBBB;
+    --text-primary: #111111;
+    --text-secondary: #333333;
+    --accent: #1B5E5A;
+    --accent-soft: #F2F8F7;
+    --accent-border: #888888;
+    --warn-text: #333333;
+    --warn-bg: #FAFAFA;
+    --warn-border: #AAAAAA;
+    --danger-text: #111111;
+    --danger-bg: #FFF7F7;
+    --danger-border: #444444;
+  }
+
+  body {
+    background: #FFFFFF !important;
+    color: #111111 !important;
+    font-size: 10pt;
+    line-height: 1.45;
+  }
+
+  .app-container {
+    max-width: 100%;
+    padding: 0;
+  }
+
+  /* 隱藏操作介面與容易在老舊印表機變方塊的 Emoji */
+  .header-actions,
+  .header-subtitle,
+  .controls-sticky,
+  .meta-bar,
+  .chevron,
+  .card-print-row,
+  .card-emoji,
+  .custom-order-details,
+  .toast {
+    display: none !important;
+  }
+
+  .header {
+    border-bottom: 2px solid #111111;
+    padding-bottom: 6px;
+    margin-bottom: 10px;
+    display: block;
+  }
+
+  .header-title-wrap h1 {
+    font-size: 15pt;
+  }
+
+  .print-only-meta {
+    display: flex !important;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 4px;
+    font-size: 9pt;
+    color: #333333;
+  }
+
+  .print-only-custom {
+    display: block !important;
+    margin-bottom: 10px;
+    padding: 8px 10px;
+    border: 1.5px solid #333333;
+    border-radius: 6px;
+    font-size: 9.5pt;
+    line-height: 1.55;
+  }
+
+  .guide-card {
+    box-shadow: none !important;
+    border: 1px solid #999999 !important;
+    border-radius: 6px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin-bottom: 10px;
+  }
+
+  .card-trigger {
+    min-height: auto;
+    padding: 10px 12px;
+  }
+
+  .card-title {
+    font-size: 12pt;
+  }
+
+  .card-panel {
+    display: block !important;
+    padding: 0 12px 12px;
+  }
+
+  .section-block {
+    margin-top: 9px;
+  }
+
+  .redflag-box {
+    border: 1.5px solid #333333 !important;
+    padding: 8px 10px;
+  }
+
+  .redflag-title::before {
+    content: "[!] ";
+    font-weight: 800;
+  }
+
+  /* 單張列印模式：隱藏未選中的卡片 */
+  body.print-single-mode .guide-card:not(.is-print-target) {
+    display: none !important;
+  }
+
+  .footer-note {
+    margin-top: 10px;
+    padding: 8px 10px;
+    border: 1px solid #BBBBBB;
+    background: #FFFFFF !important;
+    font-size: 8.5pt;
+    line-height: 1.4;
+  }
+}
