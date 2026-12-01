@@ -3,21 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>急診出院衛教重點</title>
+  <title>急診個人化衛教與出院指導｜免 API・自動去識別化・A4 列印</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app-container">
     <header class="header">
       <div class="header-title-wrap">
-        <h1>急診出院衛教重點</h1>
-        <p class="header-subtitle">點擊卡片展開居家照護與立即返診警訊</p>
+        <h1>急診個人化衛教與出院指導</h1>
+        <p class="header-subtitle">免 API 金鑰・純前端不存病歷・貼上檢查報告自動去識別化並客製化個人衛教</p>
         <div class="print-only-meta" id="printMeta"></div>
       </div>
       <div class="header-actions">
-        <button type="button" class="print-all-btn" id="printAllBtn" aria-label="列印目前顯示的衛教單">
-          <span>🖨️</span>
-          <span>列印</span>
+        <span class="privacy-pill" title="所有處理均在本機瀏覽器記憶體進行，不傳送至任何伺服器，關閉分頁即清空">
+          🔒 零伺服器存檔・關頁即清空
+        </span>
+        <button type="button" class="danger-btn" id="clearPatientBtn" title="清除已貼上的病人檢查報告與客製化衛教內容">
+          <span>🗑️</span>
+          <span>清除病人資料</span>
         </button>
         <button type="button" class="theme-toggle" id="themeToggle" aria-label="切換護眼夜間模式">
           <span id="themeIcon">🌙</span>
@@ -26,9 +29,20 @@
       </div>
     </header>
 
+    <!-- 主功能分頁切換 -->
+    <nav class="mode-tabs" role="tablist" aria-label="功能模式切換">
+      <button type="button" class="mode-tab active" id="tabCustom" role="tab" aria-selected="true" aria-controls="panelCustom">
+        ✨ 客製化個人衛教（貼上檢查報告）
+      </button>
+      <button type="button" class="mode-tab" id="tabStandard" role="tab" aria-selected="false" aria-controls="panelStandard">
+        📚 標準常見衛教單（10 項快查／列印）
+      </button>
+    </nav>
+
+    <!-- 共用設定：院所電話與本次個別醫囑 -->
     <details class="custom-order-details">
       <summary class="custom-order-summary">
-        <span>📝 填寫本次出院醫囑／院所電話（列印用，選填）</span>
+        <span>📝 填寫院所急診電話／本次個別出院醫囑（自動帶入客製化 Prompt 與 A4 列印，選填）</span>
         <span>▾</span>
       </summary>
       <div class="custom-order-grid">
@@ -38,42 +52,290 @@
         </div>
         <div class="custom-field">
           <label for="followUpNoteInput">本次個別醫囑／回診日期／禁忌提醒（未填則列印手寫欄）</label>
-          <input type="text" id="followUpNoteInput" placeholder="例：11/28 回外科門診拆線；有心衰竭請維持限水" />
+          <input type="text" id="followUpNoteInput" placeholder="例：3 天後回腸胃科門診追蹤抽血；對 NSAID 過敏勿自行購買止痛藥" />
         </div>
       </div>
     </details>
 
     <div class="print-only-custom" id="printCustomBox"></div>
 
-    <div class="controls-sticky">
-      <div class="search-box">
-        <span class="search-icon" aria-hidden="true">🔍</span>
-        <input
-          type="search"
-          id="searchInput"
-          class="search-input"
-          placeholder="搜尋診斷、症狀或關鍵字（如：發燒、縫合、結石）"
-          autocomplete="off"
-        />
-        <button type="button" id="clearSearch" class="clear-btn" aria-label="清除搜尋">✕</button>
+    <!-- =========================================================
+         分頁一：客製化個人衛教（貼上檢查報告・免 API 三步驟）
+         ========================================================= -->
+    <section id="panelCustom" class="mode-panel" role="tabpanel" aria-labelledby="tabCustom">
+      <div class="stepper" aria-label="客製化衛教操作流程">
+        <div class="step-item">
+          <span class="step-badge">1</span>
+          <span>貼上病人檢查報告與病摘（自動去識別化）</span>
+        </div>
+        <span class="step-arrow" aria-hidden="true">→</span>
+        <div class="step-item">
+          <span class="step-badge">2</span>
+          <span>一鍵複製專家 Prompt，貼給 Gemini / ChatGPT</span>
+        </div>
+        <span class="step-arrow" aria-hidden="true">→</span>
+        <div class="step-item">
+          <span class="step-badge">3</span>
+          <span>貼回客製化衛教單，複製或列印 A4 給病人</span>
+        </div>
       </div>
 
-      <div class="filter-row" id="filterRow" role="tablist" aria-label="分類篩選">
-        <!-- 分類按鈕由 JS 自動依資料產生 -->
+      <div class="custom-workspace">
+        <!-- 左欄：Step 1 -->
+        <div class="workspace-col">
+          <!-- 卡片 1A：情境與衛教設定 -->
+          <article class="panel-card">
+            <div class="panel-card-header">
+              <h2><span class="badge-num">1</span> 本次就醫主題與個人化設定</h2>
+            </div>
+
+            <div class="field-group">
+              <label for="customDiagnosis" class="field-label">
+                主要診斷／本次就醫問題（選填，留空則由 AI 依報告自動歸納）
+              </label>
+              <input
+                type="text"
+                id="customDiagnosis"
+                class="text-input"
+                placeholder="例如：急性腎盂腎炎、輕度低血鉀、非特異性胸痛（心電圖及心肌酵素正常）..."
+              />
+              <div class="chip-row" aria-label="常見急診衛教主題快選">
+                <span class="chip-label">快選帶入：</span>
+                <button type="button" class="chip" data-diag="發燒／上呼吸道感染">發燒／感冒</button>
+                <button type="button" class="chip" data-diag="急性腸胃炎與脫水照護">急性腸胃炎</button>
+                <button type="button" class="chip" data-diag="泌尿道感染（UTI）">泌尿道感染</button>
+                <button type="button" class="chip" data-diag="泌尿道結石／腎絞痛">泌尿道結石</button>
+                <button type="button" class="chip" data-diag="胸痛評估（已排除急性心肌梗塞）">胸痛評估</button>
+                <button type="button" class="chip" data-diag="頭暈／急性眩暈">頭暈／眩暈</button>
+                <button type="button" class="chip" data-diag="外傷／傷口縫合照護">外傷縫合</button>
+                <button type="button" class="chip" data-diag="高血壓／血糖控制異常">血壓／血糖異常</button>
+                <button type="button" class="chip" data-diag="抽血或影像檢查異常需門診追蹤">檢查異常追蹤</button>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="field-group">
+                <label for="customAudience" class="field-label">衛教對象與閱讀難度</label>
+                <select id="customAudience" class="select-input">
+                  <option value="general" selected>一般成人（溫暖白話・標準推薦）</option>
+                  <option value="elderly">長輩／主要照顧者（極度白話・短句條列）</option>
+                  <option value="pediatric">兒科家長專用（兒童觀察警訊與照護）</option>
+                  <option value="detailed">進階詳細版（保留適度醫學名詞與數值解讀）</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="customLength" class="field-label">輸出篇幅與用途</label>
+                <select id="customLength" class="select-input">
+                  <option value="full" selected>完整個人衛教單（適合列印 1 頁 A4）</option>
+                  <option value="concise">精簡重點版（適合 LINE／HIS 貼上，約 350 字）</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <span class="field-label">個人化衛教強化項目（可複選）</span>
+              <div class="checkbox-grid">
+                <label class="checkbox-item">
+                  <input type="checkbox" id="optExplainLabs" checked />
+                  <span>白話翻譯抽血／尿液／影像報告重點（只解釋實際數值，絕不捏造）</span>
+                </label>
+                <label class="checkbox-item">
+                  <input type="checkbox" id="optRedFlags" checked />
+                  <span>明確條列「立即返診急診紅旗警訊（Red Flags）」</span>
+                </label>
+                <label class="checkbox-item">
+                  <input type="checkbox" id="optHomeCare" checked />
+                  <span>量身訂做居家照護、飲食禁忌與生活作息建議</span>
+                </label>
+                <label class="checkbox-item">
+                  <input type="checkbox" id="optFollowUp" checked />
+                  <span>用藥安全提醒與建議門診追蹤科別／時機</span>
+                </label>
+              </div>
+            </div>
+          </article>
+
+          <!-- 卡片 1B：檢查報告輸入與去識別化 -->
+          <article class="panel-card">
+            <div class="panel-card-header">
+              <h2><span class="badge-num">1B</span> 病人檢查報告與臨床摘要</h2>
+              <button type="button" id="loadSampleReportBtn" class="btn btn-ghost btn-sm">
+                🧪 載入範例報告測試
+              </button>
+            </div>
+
+            <div class="privacy-bar">
+              <label class="switch-label">
+                <input type="checkbox" id="optRedact" checked />
+                <span><strong>自動去識別化遮罩個資</strong>（遮罩身分證、病歷號、姓名、電話、地址；<strong>保留年齡與性別</strong>，生日自動換算年齡）</span>
+              </label>
+              <div class="privacy-bar-right">
+                <span id="redactStatus" class="status-badge status-neutral">尚未輸入報告</span>
+                <button type="button" id="togglePreviewBtn" class="btn btn-ghost btn-sm">
+                  👁️ 檢視遮罩結果
+                </button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <textarea
+                id="patientReport"
+                class="textarea-input textarea-tall"
+                placeholder="請直接從醫院 HIS 系統複製貼上病人的檢查報告（抽血 Lab、尿液 UA、心電圖 EKG、X 光 CXR、超音波、CT 報告、出院用藥或急診病摘）...&#10;&#10;※ 所有文字僅在您當下瀏覽器記憶體中處理，絕不傳送至任何後端伺服器；開啟自動去識別化後，打包至右側 Prompt 的內容將自動遮罩個資。"
+              ></textarea>
+            </div>
+
+            <div id="redactedPreviewBox" class="preview-box hidden">
+              <div class="preview-box-header">
+                <strong>🛡️ 去識別化後的報告預覽（將打包至右側 Prompt）</strong>
+                <span class="hint-text">請確認無殘留病人個資再複製貼給外部 AI</span>
+              </div>
+              <pre id="redactedPreviewText" class="preview-pre"></pre>
+            </div>
+          </article>
+        </div>
+
+        <!-- 右欄：Step 2 & Step 3 -->
+        <div class="workspace-col">
+          <!-- 卡片 2：Prompt 打包 -->
+          <article class="panel-card panel-card-highlight">
+            <div class="panel-card-header">
+              <h2><span class="badge-num">2</span> 一鍵打包「個人化衛教」專家 Prompt</h2>
+              <span id="promptCharCount" class="meta-text">0 字</span>
+            </div>
+
+            <p class="panel-card-desc">
+              已套用「台灣醫學中心急診專科醫師 × 白話個人衛教」指令（嚴格忠於檢查報告、不捏造數據）。點擊複製後貼給您慣用的 AI 網頁版即可產出。
+            </p>
+
+            <div class="field-group">
+              <textarea
+                id="promptOutput"
+                class="textarea-input textarea-prompt"
+                readonly
+                aria-label="打包後的個人化衛教 Prompt"
+              ></textarea>
+            </div>
+
+            <div class="action-bar">
+              <button type="button" id="copyPromptBtn" class="btn btn-primary">
+                📋 一鍵複製完整 Prompt
+              </button>
+              <div class="ai-launchers" aria-label="快速開啟外部 AI 網頁">
+                <span class="launcher-label">開啟 AI 貼上：</span>
+                <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
+                  Gemini ↗
+                </a>
+                <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
+                  ChatGPT ↗
+                </a>
+                <a href="https://claude.ai/" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
+                  Claude ↗
+                </a>
+              </div>
+            </div>
+          </article>
+
+          <!-- 卡片 3：貼回 AI 結果、清理與列印 -->
+          <article class="panel-card">
+            <div class="panel-card-header">
+              <h2><span class="badge-num">3</span> 貼回 AI 個人衛教單・複製或列印 A4</h2>
+              <span id="replyCharCount" class="meta-text">0 字</span>
+            </div>
+
+            <p class="panel-card-desc">
+              將 AI 產出的個人化衛教單貼於下方，醫師審閱微調後可一鍵清除 Markdown 符號貼入病歷／LINE，或直接列印成乾淨的 A4 紙本衛教單交給病人。
+            </p>
+
+            <div class="field-group">
+              <label for="customPrintLabel" class="field-label">
+                列印表頭稱呼／主題標註（選填，僅用於本機 A4 列印，不存檔）
+              </label>
+              <input
+                type="text"
+                id="customPrintLabel"
+                class="text-input"
+                placeholder="例：陳小姐 您好｜急性泌尿道感染出院衛教（留空則印通用標題）"
+              />
+            </div>
+
+            <div class="field-group">
+              <textarea
+                id="customEduReply"
+                class="textarea-input textarea-reply"
+                placeholder="將 Gemini / ChatGPT 產出的客製化個人衛教單貼在這裡，可直接修改字句、一鍵去除 Markdown 星號並複製，或列印 A4 交給病人..."
+              ></textarea>
+            </div>
+
+            <div class="action-bar action-bar-wrap">
+              <button type="button" id="cleanMdBtn" class="btn btn-secondary">
+                ✨ 清除 Markdown 符號
+              </button>
+              <button type="button" id="copyReplyBtn" class="btn btn-primary">
+                📋 複製純文字（貼病歷 / LINE）
+              </button>
+              <button type="button" id="printCustomBtn" class="btn btn-dark">
+                🖨️ 列印個人化 A4 衛教單
+              </button>
+            </div>
+          </article>
+        </div>
       </div>
-    </div>
+    </section>
 
-    <div class="meta-bar">
-      <span id="countText">載入中...</span>
-      <button type="button" id="expandAllBtn" class="expand-all-btn">全部展開</button>
-    </div>
+    <!-- =========================================================
+         分頁二：標準常見衛教單（保留原有 10 項快速查閱／列印）
+         ========================================================= -->
+    <section id="panelStandard" class="mode-panel standard-wrap hidden" role="tabpanel" aria-labelledby="tabStandard">
+      <div class="controls-sticky">
+        <div class="search-box">
+          <span class="search-icon" aria-hidden="true">🔍</span>
+          <input
+            type="search"
+            id="searchInput"
+            class="search-input"
+            placeholder="搜尋診斷、症狀或關鍵字（如：發燒、縫合、結石）"
+            autocomplete="off"
+          />
+          <button type="button" id="clearSearch" class="clear-btn" aria-label="清除搜尋">✕</button>
+        </div>
 
-    <main id="cardList" class="card-list" aria-live="polite"></main>
+        <div class="filter-row" id="filterRow" role="tablist" aria-label="分類篩選">
+          <!-- 分類按鈕由 JS 自動依資料產生 -->
+        </div>
+      </div>
+
+      <div class="meta-bar">
+        <span id="countText">載入中...</span>
+        <div class="meta-bar-actions">
+          <button type="button" id="printAllBtn" class="expand-all-btn">🖨️ 列印目前篩選衛教</button>
+          <button type="button" id="expandAllBtn" class="expand-all-btn">全部展開</button>
+        </div>
+      </div>
+
+      <main id="cardList" class="card-list" aria-live="polite"></main>
+    </section>
 
     <footer class="footer-note">
-      <strong>醫療提醒：</strong>本頁面整理常見急診出院一般性衛教原則，實際用藥劑量、禁食或活動限制與回診時間，請以<strong>急診醫師開立之醫囑與藥袋說明</strong>為準。若出現意識改變、呼吸困難、劇烈胸痛或大量出血等危急狀況，請立即撥打 <strong>119</strong> 或返回急診就醫。
+      <strong>醫療與資安提醒：</strong>本網頁為純靜態前端輔助工具，絕不儲存或上傳任何病人病歷。複製至外部 AI 前，請務必確認已移除可識別個資；AI 產出之個人化衛教內容須由醫師依實際臨床評估覆核後再交付病人。若病人離院後出現意識改變、呼吸困難、劇烈胸痛或大量出血等危急狀況，請立即撥打 <strong>119</strong> 或返回急診就醫。
     </footer>
   </div>
+
+  <!-- 客製化個人衛教 A4 列印專用區塊（螢幕隱藏，點擊列印個人化衛教單時顯示） -->
+  <section id="customPrintSheet" class="custom-print-only" aria-hidden="true">
+    <div class="cprint-header">
+      <h1 class="cprint-title" id="cprintTitle">急診個人化出院衛教單</h1>
+      <div class="cprint-meta" id="cprintMeta"></div>
+    </div>
+    <div class="cprint-diagnosis hidden" id="cprintDiagnosisWrap">
+      <strong>本次就醫主題／診斷：</strong><span id="cprintDiagnosis"></span>
+    </div>
+    <div class="cprint-custom-order" id="cprintCustomOrder"></div>
+    <div class="cprint-body" id="cprintBody"></div>
+    <div class="cprint-footer">
+      <strong>緊急提醒：</strong>本衛教單係依據您本次就醫之檢查與臨床評估整理，實際用藥劑量與回診時間請以藥袋及醫師醫囑為準。若症狀突然惡化、出現呼吸困難、意識改變、劇烈胸痛或大量出血等危急狀況，請立即撥打 <strong>119</strong> 或返回急診就醫。
+    </div>
+  </section>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
