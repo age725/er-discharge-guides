@@ -177,11 +177,37 @@
               </div>
             </div>
 
+            <!-- 本機 PDF 與照片匯入區（純瀏覽器解析／OCR，不上傳任何伺服器） -->
+            <div
+              id="fileDropzone"
+              class="file-dropzone"
+              role="button"
+              tabindex="0"
+              aria-label="上傳或拖曳病人檢查報告 PDF 或照片"
+            >
+              <input
+                type="file"
+                id="reportFileInput"
+                accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
+                multiple
+                class="hidden"
+              />
+              <div class="file-dropzone-content">
+                <span class="file-dropzone-icon" aria-hidden="true">📄🖼️</span>
+                <div class="file-dropzone-text">
+                  <strong>點此選擇、拖曳或直接貼上「檢查報告 PDF / 照片截圖」</strong>
+                  <span class="file-dropzone-subtext">支援多份 PDF、JPG/PNG 照片與 Ctrl+V 截圖｜100% 瀏覽器本機解析與中英 OCR，檔案絕不上傳雲端</span>
+                </div>
+                <span class="btn btn-outline btn-sm file-pick-btn">選擇 PDF / 照片</span>
+              </div>
+              <div id="fileImportStatus" class="file-import-status hidden"></div>
+            </div>
+
             <div class="field-group">
               <textarea
                 id="patientReport"
                 class="textarea-input textarea-tall"
-                placeholder="請直接從醫院 HIS 系統複製貼上病人的檢查報告（抽血 Lab、尿液 UA、心電圖 EKG、X 光 CXR、超音波、CT 報告、出院用藥或急診病摘）...&#10;&#10;※ 所有文字僅在您當下瀏覽器記憶體中處理，絕不傳送至任何後端伺服器；開啟自動去識別化後，打包至右側 Prompt 的內容將自動遮罩個資。"
+                placeholder="請直接從醫院 HIS 系統複製貼上病人的檢查報告（抽血 Lab、尿液 UA、心電圖 EKG、X 光 CXR、超音波、CT 報告、出院用藥或急診病摘），或透過上方匯入 PDF／照片／直接 Ctrl+V 貼上報告截圖...&#10;&#10;※ 所有文字與檔案僅在您當下瀏覽器記憶體中處理，絕不傳送至任何後端伺服器；開啟自動去識別化後，打包至右側 Prompt 的內容將自動遮罩個資。"
               ></textarea>
             </div>
 
@@ -339,6 +365,9 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js"></script>
+  <!-- 純前端本機解析引擎（PDF.js 與 Tesseract.js OCR，檔案均於本機瀏覽器運算，絕不上傳伺服器） -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
+  <script src="app.js" defer></script>
 </body>
 </html>

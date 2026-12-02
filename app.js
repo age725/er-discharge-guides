@@ -656,6 +656,9 @@ renderCards();
   const elPreviewText = document.getElementById("redactedPreviewText");
   const elPatientReport = document.getElementById("patientReport");
   const elLoadSampleBtn = document.getElementById("loadSampleReportBtn");
+  const elFileDropzone = document.getElementById("fileDropzone");
+  const elReportFileInput = document.getElementById("reportFileInput");
+  const elFileImportStatus = document.getElementById("fileImportStatus");
 
   const elPromptOutput = document.getElementById("promptOutput");
   const elPromptCharCount = document.getElementById("promptCharCount");
@@ -1017,6 +1020,8 @@ renderCards();
     elCustomEduReply.value = "";
     elCustomPrintLabel.value = "";
     followUpNoteInputEl.value = "";
+    elReportFileInput.value = "";
+    setFileImportStatus("");
     elPreviewBox.classList.add("hidden");
     elTogglePreviewBtn.textContent = "👁️ 檢視遮罩結果";
 
@@ -1024,6 +1029,306 @@ renderCards();
     updateReplyCount();
     showToast("🧹 已徹底清除所有病人報告與衛教資料！");
   }
+
+  // =========================================================================
+  // 本機 PDF 解析（PDF.js）與照片 OCR（Tesseract.js，100% 瀏覽器運算不上傳）
+  // =========================================================================
+  let ocrWorkerPromise = null;
+  let ocrProgressCallback = null;
+
+  function setFileImportStatus(message, type = "info") {
+    if (!message) {
+      elFileImportStatus.textContent = "";
+      elFileImportStatus.className = "file-import-status hidden";
+      return;
+    }
+    elFileImportStatus.textContent = message;
+    elFileImportStatus.className = "file-import-status";
+    if (type === "error") elFileImportStatus.classList.add("is-error");
+    if (type === "warn") elFileImportStatus.classList.add("is-warn");
+  }
+
+  /**
+   * 取得或初始化本機 Tesseract.js 繁中＋英文 OCR Worker（重複使用避免反覆載入模型）
+   */
+  async function getOcrWorker() {
+    if (!window.Tesseract) {
+      throw new Error("OCR_LIB_MISSING");
+    }
+    if (!ocrWorkerPromise) {
+      ocrWorkerPromise = window.Tesseract.createWorker("chi_tra+eng", 1, {
+        logger: (m) => {
+          if (ocrProgressCallback) ocrProgressCallback(m);
+        },
+      }).catch((err) => {
+        ocrWorkerPromise = null;
+        throw err;
+      });
+    }
+    return ocrWorkerPromise;
+  }
+
+  /**
+   * 純本機 OCR 辨識單張圖片或 Canvas
+   */
+  async function extractTextFromImage(imageSource, label) {
+    ocrProgressCallback = (m) => {
+      if (m.status === "loading language traineddata") {
+        const pct = Math.round((m.progress || 0) * 100);
+        setFileImportStatus(`⏳ 首次下載繁中／英文 OCR 辨識模型（僅需一次，本機執行）... ${pct}%`);
+      } else if (m.status === "recognizing text") {
+        const pct = Math.round((m.progress || 0) * 100);
+        setFileImportStatus(`⏳ 正在本機 OCR 辨識「${label}」... ${pct}%`);
+      }
+    };
+    try {
+      const worker = await getOcrWorker();
+      const { data } = await worker.recognize(imageSource);
+      return (data && data.text ? data.text : "").trim();
+    } finally {
+      ocrProgressCallback = null;
+    }
+  }
+
+  /**
+   * 純本機使用 PDF.js 解析 PDF（若遇到純掃描圖片頁，自動以本機 OCR 辨識，最多 5 頁）
+   */
+  async function extractTextFromPdf(file, onProgress) {
+    if (!window.pdfjsLib) {
+      throw new Error("PDF_LIB_MISSING");
+    }
+
+    const pdfjsLib = window.pdfjsLib;
+    const PDFJS_CDN_BASE = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174";
+    if (!pdfjsLib.GlobalWorkerOptions.workerSrc) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = `${PDFJS_CDN_BASE}/pdf.worker.min.js`;
+    }
+
+    const arrayBuffer = await file.arrayBuffer();
+    const loadingTask = pdfjsLib.getDocument({
+      data: new Uint8Array(arrayBuffer),
+      cMapUrl: `${PDFJS_CDN_BASE}/cmaps/`,
+      cMapPacked: true,
+    });
+
+    const pdf = await loadingTask.promise;
+    const pageTexts = [];
+    let ocrPagesUsed = 0;
+    const MAX_OCR_PDF_PAGES = 5;
+
+    for (let pageNum = 1; pageNum <= pdf.numPages; pageNum += 1) {
+      if (onProgress) onProgress(pageNum, pdf.numPages);
+      const page = await pdf.getPage(pageNum);
+      const textContent = await page.getTextContent();
+
+      let lines = [];
+      let currentLine = "";
+      let lastY = null;
+
+      for (const item of textContent.items) {
+        const str = item.str;
+        if (str === undefined) continue;
+        const y = item.transform ? Math.round(item.transform[5]) : null;
+
+        if (lastY !== null && y !== null && Math.abs(y - lastY) > 4) {
+          if (currentLine.trim()) lines.push(currentLine.trimEnd());
+          currentLine = str;
+        } else {
+          if (currentLine && str && !currentLine.endsWith(" ") && !str.startsWith(" ")) {
+            const prevChar = currentLine.slice(-1);
+            const nextChar = str[0];
+            const isAsciiJoin = /[A-Za-z0-9.,:;)\]]/.test(prevChar) && /[A-Za-z0-9([]/.test(nextChar);
+            currentLine += isAsciiJoin ? ` ${str}` : str;
+          } else {
+            currentLine += str;
+          }
+        }
+
+        if (item.hasEOL) {
+          if (currentLine.trim()) lines.push(currentLine.trimEnd());
+          currentLine = "";
+          lastY = null;
+        } else if (y !== null) {
+          lastY = y;
+        }
+      }
+
+      if (currentLine.trim()) lines.push(currentLine.trimEnd());
+      let cleanedPage = lines.join("\n").trim();
+
+      // 若該頁幾乎無文字層（掃描型 PDF），自動轉成 Canvas 進行本機 OCR
+      if (cleanedPage.replace(/\s+/g, "").length < 10 && window.Tesseract && ocrPagesUsed < MAX_OCR_PDF_PAGES) {
+        ocrPagesUsed += 1;
+        const viewport = page.getViewport({ scale: 2.0 });
+        const canvas = document.createElement("canvas");
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        const ctx = canvas.getContext("2d");
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        cleanedPage = await extractTextFromImage(canvas, `${file.name} 第 ${pageNum} 頁（掃描頁）`);
+      }
+
+      if (cleanedPage) {
+        pageTexts.push(cleanedPage);
+      }
+    }
+
+    return {
+      text: pageTexts.join("\n\n"),
+      numPages: pdf.numPages,
+      ocrPagesUsed,
+    };
+  }
+
+  /**
+   * 統一處理匯入的 PDF 與照片檔案（支援多檔與剪貼簿截圖）
+   */
+  async function handleImportedFiles(fileList) {
+    const allFiles = Array.from(fileList || []);
+    const validFiles = allFiles.filter(
+      (f) =>
+        f.type === "application/pdf" ||
+        /\.pdf$/i.test(f.name) ||
+        (f.type && f.type.startsWith("image/")) ||
+        /\.(png|jpe?g|webp)$/i.test(f.name)
+    );
+
+    if (validFiles.length === 0) {
+      showToast("⚠️ 請選擇 PDF 或照片檔（JPG / PNG / WebP）");
+      return;
+    }
+
+    const extractedBlocks = [];
+    const failedFiles = [];
+    let pdfCount = 0;
+    let imgCount = 0;
+
+    try {
+      for (let i = 0; i < validFiles.length; i += 1) {
+        const file = validFiles[i];
+        const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+        const displayName = file.name || `剪貼簿截圖_${i + 1}.png`;
+
+        if (isPdf) {
+          setFileImportStatus(`⏳ 正在本機解析 PDF「${displayName}」(${i + 1}/${validFiles.length})...`);
+          const { text, numPages } = await extractTextFromPdf(file, (p, total) => {
+            setFileImportStatus(`⏳ 正在本機解析 PDF「${displayName}」第 ${p}/${total} 頁...`);
+          });
+          if (!text || text.replace(/\s+/g, "").length < 5) {
+            failedFiles.push(`${displayName}（無法擷取文字）`);
+          } else {
+            const header = validFiles.length > 1 ? `=== 匯入 PDF：${displayName}（共 ${numPages} 頁）===\n` : "";
+            extractedBlocks.push(`${header}${text}`);
+            pdfCount += 1;
+          }
+        } else {
+          setFileImportStatus(`⏳ 準備本機 OCR 辨識照片「${displayName}」(${i + 1}/${validFiles.length})...`);
+          const text = await extractTextFromImage(file, displayName);
+          if (!text || text.replace(/\s+/g, "").length < 3) {
+            failedFiles.push(`${displayName}（辨識不到清晰文字）`);
+          } else {
+            const header = validFiles.length > 1 ? `=== 匯入照片 OCR：${displayName} ===\n` : "";
+            extractedBlocks.push(`${header}${text}`);
+            imgCount += 1;
+          }
+        }
+      }
+
+      if (extractedBlocks.length > 0) {
+        const existing = elPatientReport.value.trim();
+        const combined = extractedBlocks.join("\n\n");
+        elPatientReport.value = existing ? `${existing}\n\n${combined}` : combined;
+        buildCustomPrompt();
+      }
+
+      const summaryParts = [];
+      if (pdfCount > 0) summaryParts.push(`${pdfCount} 份 PDF`);
+      if (imgCount > 0) summaryParts.push(`${imgCount} 張照片`);
+
+      if (extractedBlocks.length > 0 && failedFiles.length === 0) {
+        setFileImportStatus(
+          `✅ 已於本機完成匯入 ${summaryParts.join("、")}，並自動執行去識別化檢查（建議快速核對辨識數值）。`
+        );
+        showToast(`✅ 已匯入 ${summaryParts.join("、")} 至檢查報告欄`);
+      } else if (extractedBlocks.length > 0 && failedFiles.length > 0) {
+        setFileImportStatus(
+          `⚠️ 已匯入 ${summaryParts.join("、")}，但部分檔案無法辨識：${failedFiles.join("；")}`,
+          "warn"
+        );
+        showToast("⚠️ 部分檔案匯入成功，請檢查狀態列提示");
+      } else {
+        setFileImportStatus(
+          `⚠️ 無法從檔案擷取清晰文字：${failedFiles.join("；")}。請確認照片對焦清晰或改以複製貼上。`,
+          "warn"
+        );
+        showToast("⚠️ 無法擷取清晰文字，請重新拍攝或手動貼上");
+      }
+    } catch (err) {
+      if (err && err.message === "PDF_LIB_MISSING") {
+        setFileImportStatus("❌ PDF 解析引擎尚未載入（可能離線或網路封鎖 CDN），請改用複製貼上文字。", "error");
+      } else if (err && err.message === "OCR_LIB_MISSING") {
+        setFileImportStatus("❌ 照片 OCR 引擎尚未載入（可能離線或網路封鎖 CDN），請改用複製貼上文字。", "error");
+      } else {
+        setFileImportStatus(`❌ 檔案解析發生錯誤：${err && err.message ? err.message : "未知錯誤"}`, "error");
+      }
+      showToast("❌ 檔案解析失敗，請查看狀態提示");
+    } finally {
+      elReportFileInput.value = "";
+    }
+  }
+
+  // 拖曳區與檔案選取事件
+  elFileDropzone.addEventListener("click", () => elReportFileInput.click());
+  elFileDropzone.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      elReportFileInput.click();
+    }
+  });
+  elReportFileInput.addEventListener("change", (e) => {
+    if (e.target.files && e.target.files.length > 0) {
+      handleImportedFiles(e.target.files);
+    }
+  });
+
+  ["dragenter", "dragover"].forEach((evt) => {
+    elFileDropzone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      elFileDropzone.classList.add("dragover");
+    });
+  });
+
+  ["dragleave", "drop"].forEach((evt) => {
+    elFileDropzone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      elFileDropzone.classList.remove("dragover");
+    });
+  });
+
+  elFileDropzone.addEventListener("drop", (e) => {
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      handleImportedFiles(e.dataTransfer.files);
+    }
+  });
+
+  // 支援直接在檢查報告欄或拖曳區按 Ctrl+V / Cmd+V 貼上報告截圖
+  function handleImagePaste(e) {
+    const items = e.clipboardData && e.clipboardData.items ? Array.from(e.clipboardData.items) : [];
+    const imageFiles = items
+      .filter((item) => item.kind === "file" && item.type && item.type.startsWith("image/"))
+      .map((item) => item.getAsFile())
+      .filter(Boolean);
+
+    if (imageFiles.length > 0) {
+      e.preventDefault();
+      handleImportedFiles(imageFiles);
+    }
+  }
+
+  elPatientReport.addEventListener("paste", handleImagePaste);
+  elFileDropzone.addEventListener("paste", handleImagePaste);
 
   // 事件綁定
   const reactiveInputs = [
