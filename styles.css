@@ -993,6 +993,10 @@ body {
   min-height: 210px;
 }
 
+.textarea-sm {
+  min-height: 76px;
+}
+
 .textarea-prompt {
   min-height: 230px;
   font-size: 0.83rem;

@@ -211,6 +211,17 @@
               ></textarea>
             </div>
 
+            <div class="field-group">
+              <label for="followUpAppointment" class="field-label">
+                📅 已預約門診時間／科別／回診資訊（選填，可直接貼上 HIS 掛號預約內容，AI 會自動消化並整合進衛教單）
+              </label>
+              <textarea
+                id="followUpAppointment"
+                class="textarea-input textarea-sm"
+                placeholder="例：2026/12/10 (四) 上午診 泌尿科 陳醫師 203診 18號，看診前請先驗尿與抽血（可從 HIS 預約畫面直接複製貼上，系統會自動去識別化）"
+              ></textarea>
+            </div>
+
             <div id="redactedPreviewBox" class="preview-box hidden">
               <div class="preview-box-header">
                 <strong>🛡️ 去識別化後的報告預覽（將打包至右側 Prompt）</strong>

@@ -655,6 +655,7 @@ renderCards();
   const elPreviewBox = document.getElementById("redactedPreviewBox");
   const elPreviewText = document.getElementById("redactedPreviewText");
   const elPatientReport = document.getElementById("patientReport");
+  const elFollowUpAppointment = document.getElementById("followUpAppointment");
   const elLoadSampleBtn = document.getElementById("loadSampleReportBtn");
   const elFileDropzone = document.getElementById("fileDropzone");
   const elReportFileInput = document.getElementById("reportFileInput");
@@ -832,29 +833,40 @@ renderCards();
   function buildCustomPrompt() {
     const diagnosis = elDiagnosis.value.trim();
     const rawReport = elPatientReport.value.trim();
+    const rawAppointment = elFollowUpAppointment.value.trim();
     const shouldRedact = elOptRedact.checked;
     const doctorOrder = followUpNoteInputEl.value.trim();
 
     const redacted = shouldRedact
       ? redactPHI(rawReport)
       : { text: rawReport, count: 0 };
+    const redactedAppt = shouldRedact
+      ? redactPHI(rawAppointment)
+      : { text: rawAppointment, count: 0 };
+    const totalRedactedCount = redacted.count + redactedAppt.count;
+    const hasAnyInput = Boolean(rawReport || rawAppointment);
 
-    if (!rawReport) {
+    if (!hasAnyInput) {
       elRedactStatus.textContent = "尚未輸入報告";
       elRedactStatus.className = "status-badge status-neutral";
     } else if (!shouldRedact) {
       elRedactStatus.textContent = "⚠️ 自動遮罩已關閉，請自行確認無個資";
       elRedactStatus.className = "status-badge status-warn";
-    } else if (redacted.count > 0) {
-      elRedactStatus.textContent = `🛡️ 已自動遮罩 ${redacted.count} 項個資`;
+    } else if (totalRedactedCount > 0) {
+      elRedactStatus.textContent = `🛡️ 已自動遮罩 ${totalRedactedCount} 項個資`;
       elRedactStatus.className = "status-badge status-safe";
     } else {
       elRedactStatus.textContent = "✅ 未偵測到常見個資";
       elRedactStatus.className = "status-badge status-safe";
     }
 
+    const previewParts = [];
+    if (redacted.text) previewParts.push(redacted.text);
+    if (redactedAppt.text) {
+      previewParts.push(`【已預約門診資訊（已去識別化）】\n${redactedAppt.text}`);
+    }
     elPreviewText.textContent =
-      redacted.text || "（尚未輸入檢查報告，貼上後此處將顯示去識別化預覽）";
+      previewParts.join("\n\n") || "（尚未輸入檢查報告或預約門診資訊，貼上後此處將顯示去識別化預覽）";
 
     const audienceMap = {
       general:
@@ -897,18 +909,31 @@ renderCards();
     }
     if (elOptFollowUp.checked) {
       focusList.push(
-        "提醒依藥袋指示服藥（不自行停藥或疊加止痛藥），並具體建議應掛哪一科門診、大約幾天內回診追蹤哪些項目。"
+        redactedAppt.text
+          ? "提醒依藥袋指示服藥（不自行停藥或疊加止痛藥），並將下方【已預約門診回診資訊】消化整理為溫暖、清楚、病人一目了然的回診時間、科別、醫師、診間／看診號碼與看診前準備（如先抽血／驗尿／空腹等），直接整合進【建議門診追蹤與後續安排】段落中；切勿直接生硬複製 HIS 亂碼格式，也絕不可捏造未提供的日期或診號。"
+          : "提醒依藥袋指示服藥（不自行停藥或疊加止痛藥），並具體建議應掛哪一科門診、大約幾天內回診追蹤哪些項目。"
+      );
+    } else if (redactedAppt.text) {
+      focusList.push(
+        "請將下方【已預約門診回診資訊】消化整理成病人看得懂的清楚回診提醒（日期、時段、科別、醫師、診間號碼與注意事項），自然整合進衛教單中，絕不可捏造未提供的日期或診號。"
       );
     }
 
     const lines = [
       "你是一位任職於台灣醫學中心急診醫學部的資深主治醫師，非常擅長用溫暖、清楚、台灣在地習慣的繁體中文，將病人的抽血、尿液、心電圖與影像檢查報告，轉化為「專屬這位病人的客製化個人出院衛教單」。",
       "",
-      "請根據下方【本次就醫資訊】與【病人檢查報告（已去識別化）】，為這位病人量身撰寫一份出院衛教單：",
+      "請根據下方【本次就醫資訊】、【病人檢查報告（已去識別化）】與【已預約門診回診資訊】，為這位病人量身撰寫一份出院衛教單：",
       "",
       "=== 本次就醫資訊 ===",
       `• 主要診斷／就醫主題：${diagnosis || "（請依下方檢查報告與病摘自動歸納，用病人聽得懂的話說明）"}`,
       ...(doctorOrder ? [`• 急診醫師本次個別醫囑／回診叮嚀（務必融入衛教單）：${doctorOrder}`] : []),
+      ...(redactedAppt.text
+        ? [
+            "",
+            "=== 已預約門診回診資訊（請消化整理後自然融入衛教單） ===",
+            redactedAppt.text,
+          ]
+        : []),
       "",
       "=== 寫作原則與安全規範 ===",
       `1. 對象與語氣：${audienceMap[elAudience.value]}`,
@@ -948,6 +973,8 @@ renderCards();
       "KUB X-ray: No definite radiopaque urinary tract stone.",
       "處置與帶藥：急診靜脈點滴補液並給予首劑抗生素後症狀改善、退燒且可正常進食，開立口服抗生素 7 天份與口服補鉀藥物，建議 5–7 天後回泌尿科或家醫科門診追蹤尿液與血鉀。",
     ].join("\n");
+    elFollowUpAppointment.value =
+      "預約日期：2026/12/10 (四) 上午診｜科別：泌尿科｜醫師：陳OO醫師｜診間：門診大樓2樓 203診 18號｜備註：看診前請先至檢驗科抽血（追蹤血鉀）及驗尿";
 
     buildCustomPrompt();
     elPreviewBox.classList.remove("hidden");
@@ -1007,16 +1034,18 @@ renderCards();
     const hasContent =
       elDiagnosis.value.trim() ||
       elPatientReport.value.trim() ||
+      elFollowUpAppointment.value.trim() ||
       elCustomEduReply.value.trim() ||
       elCustomPrintLabel.value.trim() ||
       followUpNoteInputEl.value.trim();
 
-    if (hasContent && !window.confirm("確定要立即清除所有病人檢查報告、個別醫囑與客製化衛教內容嗎？")) {
+    if (hasContent && !window.confirm("確定要立即清除所有病人檢查報告、預約門診、個別醫囑與客製化衛教內容嗎？")) {
       return;
     }
 
     elDiagnosis.value = "";
     elPatientReport.value = "";
+    elFollowUpAppointment.value = "";
     elCustomEduReply.value = "";
     elCustomPrintLabel.value = "";
     followUpNoteInputEl.value = "";
@@ -1341,6 +1370,7 @@ renderCards();
     elOptFollowUp,
     elOptRedact,
     elPatientReport,
+    elFollowUpAppointment,
     followUpNoteInputEl,
   ];
   reactiveInputs.forEach((el) => {
@@ -1370,8 +1400,8 @@ renderCards();
   elLoadSampleBtn.addEventListener("click", loadSampleReport);
 
   elCopyPromptBtn.addEventListener("click", () => {
-    if (!elPatientReport.value.trim() && !elDiagnosis.value.trim()) {
-      showToast("⚠️ 請先在步驟 1 貼上病人檢查報告或填寫就醫主題");
+    if (!elPatientReport.value.trim() && !elDiagnosis.value.trim() && !elFollowUpAppointment.value.trim()) {
+      showToast("⚠️ 請先在步驟 1 貼上病人檢查報告、預約門診或填寫就醫主題");
       elPatientReport.focus();
       return;
     }
