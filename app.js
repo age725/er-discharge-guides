@@ -774,7 +774,7 @@ renderCards();
       text = text.replace(rule.regex, (...args) => {
         count += 1;
         if (rule.replace.includes("$1") && typeof args[1] === "string") {
-          return rule.replace("$1", args[1]);
+          return rule.replace.replace("$1", () => args[1]);
         }
         return rule.replace;
       });
